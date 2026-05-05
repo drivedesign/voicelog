@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(**/*)",
+      "Edit(src/**/*)",
+      "Edit(components/**/*)",
+      "Edit(services/**/*)",
+      "Edit(types/**/*)",
+      "Edit(app/**/*)",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git branch *)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(rm -rf *)"
+    ]
+  }
+}
