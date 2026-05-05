@@ -3,10 +3,14 @@ import { summarizeTranscript } from '../claude';
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
 
-describe('claude.summarizeTranscript', () => {
+const geminiResponse = (text: string) => ({
+  candidates: [{ content: { parts: [{ text }] } }],
+});
+
+describe('summarizeTranscript (Gemini)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env.EXPO_PUBLIC_ANTHROPIC_KEY = 'test-anthropic-key';
+    process.env.EXPO_PUBLIC_GEMINI_API_KEY = 'test-gemini-key';
   });
 
   it('parses valid JSON response correctly', async () => {
@@ -20,9 +24,7 @@ describe('claude.summarizeTranscript', () => {
 
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({
-        content: [{ text: JSON.stringify(mockStructured) }],
-      }),
+      json: async () => geminiResponse(JSON.stringify(mockStructured)),
     });
 
     const result = await summarizeTranscript('テスト文字起こし');
@@ -34,9 +36,7 @@ describe('claude.summarizeTranscript', () => {
   it('returns fallback on invalid JSON', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({
-        content: [{ text: 'これはJSONではありません' }],
-      }),
+      json: async () => geminiResponse('これはJSONではありません'),
     });
 
     const result = await summarizeTranscript('テスト');
@@ -48,19 +48,16 @@ describe('claude.summarizeTranscript', () => {
     const longTitle = 'これは非常に長いタイトルです超過分';
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({
-        content: [
-          {
-            text: JSON.stringify({
-              title: longTitle,
-              summary: 'テスト',
-              tags: [],
-              actionItems: [],
-              category: '雑談',
-            }),
-          },
-        ],
-      }),
+      json: async () =>
+        geminiResponse(
+          JSON.stringify({
+            title: longTitle,
+            summary: 'テスト',
+            tags: [],
+            actionItems: [],
+            category: '雑談',
+          }),
+        ),
     });
 
     const result = await summarizeTranscript('テスト');
@@ -70,19 +67,16 @@ describe('claude.summarizeTranscript', () => {
   it('limits tags to 3 items', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({
-        content: [
-          {
-            text: JSON.stringify({
-              title: 'テスト',
-              summary: 'テスト',
-              tags: ['A', 'B', 'C', 'D', 'E'],
-              actionItems: [],
-              category: 'アイデア',
-            }),
-          },
-        ],
-      }),
+      json: async () =>
+        geminiResponse(
+          JSON.stringify({
+            title: 'テスト',
+            summary: 'テスト',
+            tags: ['A', 'B', 'C', 'D', 'E'],
+            actionItems: [],
+            category: 'アイデア',
+          }),
+        ),
     });
 
     const result = await summarizeTranscript('テスト');
@@ -90,9 +84,9 @@ describe('claude.summarizeTranscript', () => {
   });
 
   it('throws when API key is missing', async () => {
-    delete process.env.EXPO_PUBLIC_ANTHROPIC_KEY;
+    delete process.env.EXPO_PUBLIC_GEMINI_API_KEY;
     await expect(summarizeTranscript('test')).rejects.toThrow(
-      'Anthropic API key not configured',
+      'Gemini API key not configured',
     );
   });
 });

@@ -1,14 +1,10 @@
 import { StructuredSummary } from '../types';
 
-const CLAUDE_ENDPOINT = 'https://api.anthropic.com/v1/messages';
-const MODEL = 'claude-haiku-4-5-20251001';
+const GEMINI_MODEL = 'gemini-1.5-flash';
 
-const SYSTEM_PROMPT = `あなたは音声メモを整理するAIアシスタントです。
-入力された文字起こしテキストを分析し、必ずJSON形式のみで回答してください。
-前置きや説明文は一切不要です。JSONのみを返してください。`;
-
-const USER_PROMPT_TEMPLATE = (transcript: string) => `
-以下の音声メモを分析して、JSONのみで回答してください：
+const PROMPT_TEMPLATE = (transcript: string) => `
+あなたは音声メモを整理するAIアシスタントです。
+以下の音声メモを分析して、JSONのみで回答してください。前置きや説明文は不要です。
 
 ${transcript}
 
@@ -36,30 +32,27 @@ const FALLBACK_SUMMARY: StructuredSummary = {
 export async function summarizeTranscript(
   transcript: string,
 ): Promise<StructuredSummary> {
-  const apiKey = process.env.EXPO_PUBLIC_ANTHROPIC_KEY;
-  if (!apiKey) throw new Error('Anthropic API key not configured');
+  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
+  if (!apiKey) throw new Error('Gemini API key not configured');
 
-  const response = await fetch(CLAUDE_ENDPOINT, {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+
+  const response = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 512,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: USER_PROMPT_TEMPLATE(transcript) }],
+      contents: [{ parts: [{ text: PROMPT_TEMPLATE(transcript) }] }],
+      generationConfig: { maxOutputTokens: 512, temperature: 0.2 },
     }),
   });
 
   if (!response.ok) {
-    throw new Error(`Claude API error: ${response.status}`);
+    throw new Error(`Gemini API error: ${response.status}`);
   }
 
   const data = await response.json();
-  const rawText: string = data.content?.[0]?.text ?? '';
+  const rawText: string =
+    data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 
   try {
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
